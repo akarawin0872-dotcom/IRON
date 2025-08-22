@@ -1,0 +1,118 @@
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+
+local player = Players.LocalPlayer
+local camera = workspace.CurrentCamera
+
+local lockHead = false
+local fovRadius = 150
+local smoothness = 0.25
+
+
+local ScreenGui = Instance.new("ScreenGui", player:WaitForChild("PlayerGui"))
+ScreenGui.ResetOnSpawn = false
+
+
+local Title = Instance.new("TextLabel", ScreenGui)
+Title.Size = UDim2.new(0, 200, 0, 40)
+Title.Position = UDim2.new(0.5, -100, 0, 10)
+Title.BackgroundTransparency = 0.2
+Title.BackgroundColor3 = Color3.fromRGB(30, 30, 30)
+Title.Text = "IRON HUB"
+Title.TextScaled = true
+Title.TextColor3 = Color3.fromRGB(255, 255, 255)
+Title.Font = Enum.Font.GothamBold
+Title.Active = true
+Title.Draggable = true 
+
+local TitleCorner = Instance.new("UICorner", Title)
+TitleCorner.CornerRadius = UDim.new(0.2, 0)
+
+
+local LockButton = Instance.new("TextButton", ScreenGui)
+LockButton.Size = UDim2.new(0, 120, 0, 40)
+LockButton.Position = UDim2.new(0.05, 0, 0.8, 0)
+LockButton.Text = "Lock Head: OFF"
+LockButton.BackgroundColor3 = Color3.fromRGB(255, 200, 0)
+LockButton.TextScaled = true
+LockButton.TextColor3 = Color3.fromRGB(0,0,0)
+
+
+local FOVCircle = Instance.new("Frame", ScreenGui)
+FOVCircle.Size = UDim2.new(0, fovRadius*2, 0, fovRadius*2)
+FOVCircle.Position = UDim2.new(0.5, -fovRadius, 0.5, -fovRadius)
+FOVCircle.BackgroundTransparency = 1
+local UIStroke = Instance.new("UIStroke", FOVCircle)
+UIStroke.Thickness = 2
+UIStroke.Color = Color3.fromRGB(255, 255, 0)
+
+local UICorner = Instance.new("UICorner", FOVCircle)
+UICorner.CornerRadius = UDim.new(1, 0)
+
+
+local RedLine = Instance.new("Frame", ScreenGui)
+RedLine.AnchorPoint = Vector2.new(0.5, 0)
+RedLine.Size = UDim2.new(0, 2, 0, 0)
+RedLine.Position = UDim2.new(0.5, 0, 0.5, 0)
+RedLine.BackgroundColor3 = Color3.fromRGB(255, 0, 0)
+RedLine.Visible = false
+
+
+LockButton.MouseButton1Click:Connect(function()
+	lockHead = not lockHead
+	if lockHead then
+		LockButton.Text = "Lock Head: ON"
+		LockButton.BackgroundColor3 = Color3.fromRGB(0, 200, 0)
+	else
+		LockButton.Text = "Lock Head: OFF"
+		LockButton.BackgroundColor3 = Color3.fromRGB(255, 200, 0)
+		RedLine.Visible = false
+	end
+end)
+
+
+local function getTarget()
+	for _, plr in pairs(Players:GetPlayers()) do
+		if plr ~= player and plr.Team ~= player.Team and plr.Character and plr.Character:FindFirstChild("Head") then
+			local head = plr.Character.Head
+			local screenPos, onScreen = camera:WorldToViewportPoint(head.Position)
+			if onScreen then
+				local dist = (Vector2.new(screenPos.X, screenPos.Y) - Vector2.new(camera.ViewportSize.X/2, camera.ViewportSize.Y/2)).Magnitude
+				if dist <= fovRadius then
+					return head, screenPos
+				end
+			end
+		end
+	end
+	return nil, nil
+end
+
+
+RunService.RenderStepped:Connect(function()
+	if lockHead then
+		local head, screenPos = getTarget()
+		if head then
+			
+			local targetCFrame = CFrame.new(camera.CFrame.Position, head.Position)
+			camera.CFrame = camera.CFrame:Lerp(targetCFrame, smoothness)
+
+			
+			RedLine.Visible = true
+			local center = Vector2.new(camera.ViewportSize.X/2, camera.ViewportSize.Y/2)
+			local headPos = Vector2.new(screenPos.X, screenPos.Y)
+
+			local diff = headPos - center
+			local length = diff.Magnitude
+			local angle = math.deg(math.atan2(diff.Y, diff.X)) + 90
+
+			RedLine.Size = UDim2.new(0, 2, 0, length)
+			RedLine.Position = UDim2.new(0, center.X, 0, center.Y)
+			RedLine.Rotation = angle
+		else
+			RedLine.Visible = false
+		end
+	else
+		RedLine.Visible = false
+	end
+end)
